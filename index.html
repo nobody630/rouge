@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>幸存者·高难版</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: none;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0a0c15;
+            font-family: 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #0a0c15;
+            touch-action: none;
+        }
+        .ui-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            color: white;
+            font-size: 0.9rem;
+            font-weight: bold;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .score, .level, .time, .hp-reg {
+            font-size: 1rem;
+            white-space: nowrap;
+        }
+        .score span, .level span, .time span, .hp-reg span {
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+        .xp-bar-container {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            height: 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 5px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .xp-bar {
+            width: 0%;
+            height: 100%;
+            background: #facc15;
+            border-radius: 5px;
+            transition: width 0.1s;
+        }
+        .achievement-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            border-radius: 30px;
+            color: white;
+            z-index: 25;
+            display: none;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 260px;
+            max-width: 90%;
+            max-height: 70%;
+            overflow-y: auto;
+            pointer-events: auto;
+        }
+        .achievement-panel h3 {
+            text-align: center;
+            margin: 0 0 8px;
+        }
+        .achievement-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .achievement-item {
+            background: #334155;
+            border-radius: 20px;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .achievement-item.unlocked {
+            background: #f97316;
+        }
+        .achievement-name {
+            font-weight: bold;
+        }
+        .achievement-status {
+            font-size: 0.9rem;
+        }
+        .close-achievement {
+            background: #64748b;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 8px;
+            color: white;
+        }
+        .achievement-toggle, .joystick-toggle, .settings-toggle {
+            position: absolute;
+            bottom: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            padding: 6px 12px;
+            border-radius: 30px;
+            color: white;
+            font-size: 0.8rem;
+            z-index: 15;
+            cursor: pointer;
+            pointer-events: auto;
+            border: 1px solid #facc15;
+            touch-action: manipulation;
+        }
+        .achievement-toggle {
+            left: 20px;
+        }
+        .joystick-toggle {
+            right: 20px;
+        }
+        .settings-toggle {
+            right: 100px;
+        }
+        #joystickContainer {
+            position: absolute;
+            bottom: 80px;
+            left: 30px;
+            width: 140px;
+            height: 140px;
+            z-index: 20;
+            display: none;
+            touch-action: none;
+        }
+        #joystickBase {
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.6);
+            position: relative;
+            box-shadow: 0 0 0 2px rgba(0,0,0,0.2);
+        }
+        #joystickThumb {
+            width: 60px;
+            height: 60px;
+            background: #facc15;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: transform 0.05s;
+            box-shadow: 0 0 8px rgba(0,0,0,0.5);
+        }
+        .settings-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            border-radius: 30px;
+            color: white;
+            z-index: 30;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 260px;
+            pointer-events: auto;
+        }
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .setting-item input[type="range"] {
+            flex: 1;
+        }
+        .setting-item label {
+            width: 100px;
+        }
+        #closeSettingsBtn {
+            background: #64748b;
+            border: none;
+            padding: 8px;
+            border-radius: 30px;
+            cursor: pointer;
+            color: white;
+            margin-top: 10px;
+        }
+        .skill-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            border-radius: 30px;
+            text-align: center;
+            color: white;
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 280px;
+            max-width: 90%;
+            pointer-events: auto;
+        }
+        .skill-panel h3 {
+            margin: 0 0 10px;
+        }
+        .skill-btn {
+            background: #334155;
+            border: none;
+            padding: 10px;
+            border-radius: 30px;
+            font-size: 1rem;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+            transition: 0.1s;
+            margin: 5px 0;
+        }
+        .skill-btn:active {
+            transform: scale(0.96);
+            background: #f97316;
+        }
+        .game-over-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(8px);
+            padding: 20px 30px;
+            border-radius: 30px;
+            text-align: center;
+            color: white;
+            z-index: 30;
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            pointer-events: auto;
+        }
+        .game-over-panel button {
+            background: #f97316;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .orientation-warning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            z-index: 100;
+            text-align: center;
+            backdrop-filter: blur(8px);
+            pointer-events: none;
+        }
+        @media (orientation: landscape) {
+            .orientation-warning {
+                display: none;
+            }
+        }
+        @media (orientation: landscape) and (max-width: 800px) {
+            .ui-panel { padding: 4px 8px; font-size: 0.8rem; }
+            .score, .level, .time, .hp-reg { font-size: 0.9rem; }
+            .xp-bar-container { height: 8px; bottom: 15px; }
+            .achievement-toggle, .joystick-toggle, .settings-toggle { padding: 4px 10px; font-size: 0.7rem; bottom: 15px; }
+            #joystickContainer { width: 120px; height: 120px; bottom: 70px; left: 20px; }
+            #joystickThumb { width: 50px; height: 50px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="orientation-warning">请将设备旋转为横屏</div>
+    <div class="ui-panel">
+        <div class="score">💀 <span>击杀</span> <span id="scoreValue">0</span></div>
+        <div class="level">⭐ <span>等级</span> <span id="levelValue">1</span></div>
+        <div class="time">⏱️ <span>时间</span> <span id="timeValue">0</span>s</div>
+        <div class="hp-reg">❤️ <span id="hpValue">80</span>/<span id="maxHpValue">80</span></div>
+    </div>
+    <div class="xp-bar-container"><div class="xp-bar" id="xpBar"></div></div>
+    <div class="achievement-toggle" id="achievementToggle">🏆 成就</div>
+    <div class="joystick-toggle" id="joystickToggleBtn">🎮 摇杆模式</div>
+    <div class="settings-toggle" id="settingsToggleBtn">⚙️ 设置</div>
+    <div id="joystickContainer"><div id="joystickBase"></div><div id="joystickThumb"></div></div>
+
+    <div id="achievementPanel" class="achievement-panel">
+        <h3>🏆 成就</h3>
+        <div class="achievement-list" id="achievementList"></div>
+        <button class="close-achievement" id="closeAchievement">关闭</button>
+    </div>
+    <div id="settingsPanel" class="settings-panel">
+        <h3>⚙️ 游戏设置</h3>
+        <div class="setting-item">
+            <label>🎮 摇杆半径</label>
+            <input type="range" id="joystickRadiusSlider" min="40" max="120" step="5" value="60">
+            <span id="joystickRadiusValue">60</span>
+        </div>
+        <div class="setting-item">
+            <label>⚡ 摇杆灵敏度</label>
+            <input type="range" id="joystickSensitivitySlider" min="0.5" max="2.0" step="0.05" value="0.8">
+            <span id="joystickSensitivityValue">0.8</span>
+        </div>
+        <div class="setting-item">
+            <label>📳 震动反馈</label>
+            <input type="checkbox" id="vibrationToggle"> 启用
+        </div>
+        <button id="closeSettingsBtn">关闭</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="skillPanel" class="skill-panel" style="display: none;"><h3>✨ 升级 ✨</h3><div id="skillOptions"></div></div>
+    <div id="gameOverPanel" class="game-over-panel" style="display: none;">
+        <h2>游戏结束</h2>
+        <p>击杀: <span id="finalKills">0</span></p>
+        <p>最高击杀: <span id="bestKills">0</span></p>
+        <button id="restartBtn">重新开始</button>
+    </div>
+
+    <script>
+        // ---------- 画布 ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        // ---------- 基础玩家属性 (难度调高) ----------
+        let basePlayer = {
+            radius: 15,
+            hp: 80,
+            maxHp: 80,
+            speed: 230,
+            damage: 8,
+            attackSpeed: 1.5,
+            attackRange: 100,
+            level: 1,
+            exp: 0,
+            expToNext: 100,
+            kills: 0
+        };
+        let player = { ...basePlayer };
+
+        let lastAttackTime = 0;
+
+        // 生命恢复
+        let lastRegenTime = 0;
+        const REGEN_INTERVAL = 1.0;
+        const REGEN_AMOUNT = 2;
+        let healthPacks = [];
+
+        // 远程敌人的子弹
+        let enemyProjectiles = [];
+
+        // 自爆敌人爆炸特效列表
+        let explosions = [];
+
+        // 闪光特效列表
+        let flashes = [];
+        let particles = [];
+        const MAX_PARTICLES = 60;
+
+        // 星空粒子
+        let stars = [];
+        const STAR_COUNT = 120;
+        for (let i = 0; i < STAR_COUNT; i++) {
+            stars.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                radius: 1 + Math.random() * 2,
+                alpha: 0.3 + Math.random() * 0.7,
+                speed: 0.2 + Math.random() * 0.5
+            });
+        }
+        let starTwinkle = 0;
+        let glowOffset = 0;
+
+        // ---------- 技能库 (成长幅度降低) ----------
+        const skillsLibrary = [
+            { id: 'damage', name: '⚔️ 攻击力', type: 'stat', base: 3, perLevel: 3, maxLevel: 10, desc: (lvl) => `+${3 + (lvl-1)*3} 攻击` },
+            { id: 'attackSpeed', name: '🏹 攻速', type: 'stat', base: 0.2, perLevel: 0.2, maxLevel: 10, desc: (lvl) => `+${0.2 * lvl} 攻速` },
+            { id: 'speed', name: '👟 移速', type: 'stat', base: 25, perLevel: 25, maxLevel: 10, desc: (lvl) => `+${25 * lvl} 移速` },
+            { id: 'maxHp', name: '❤️ 生命', type: 'stat', base: 12, perLevel: 12, maxLevel: 10, desc: (lvl) => `+${12 * lvl} 生命` },
+            { id: 'range', name: '🎯 范围', type: 'stat', base: 10, perLevel: 10, maxLevel: 10, desc: (lvl) => `+${10 * lvl} 范围` },
+            { id: 'bounce', name: '💥 弹射', type: 'special', maxLevel: 5, desc: (lvl) => `弹射 ${lvl} 次` },
+            { id: 'pierce', name: '➡️ 穿透', type: 'special', maxLevel: 5, desc: (lvl) => `穿透 ${lvl} 个敌人` },
+            { id: 'split', name: '💢 分裂', type: 'special', maxLevel: 5, desc: (lvl) => `分裂 ${lvl} 个子弹` },
+            { id: 'fire', name: '🔥 火焰', type: 'special', maxLevel: 5, desc: (lvl) => `每秒伤害 ${5 * lvl}` },
+            { id: 'freeze', name: '❄️ 冰冻', type: 'special', maxLevel: 5, desc: (lvl) => `减速 ${15 + lvl*5}%` }
+        ];
+        let skillLevels = {
+            damage: 1, attackSpeed: 1, speed: 1, maxHp: 1, range: 1,
+            bounce: 0, pierce: 0, split: 0, fire: 0, freeze: 0
+        };
+
+        function applySkillEffects() {
+            player.damage = basePlayer.damage + (skillsLibrary.find(s=>s.id==='damage').base + (skillLevels.damage-1)*skillsLibrary.find(s=>s.id==='damage').perLevel);
+            player.attackSpeed = basePlayer.attackSpeed + skillLevels.attackSpeed * skillsLibrary.find(s=>s.id==='attackSpeed').perLevel;
+            player.speed = basePlayer.speed + skillLevels.speed * skillsLibrary.find(s=>s.id==='speed').perLevel;
+            player.maxHp = basePlayer.maxHp + skillLevels.maxHp * skillsLibrary.find(s=>s.id==='maxHp').perLevel;
+            player.attackRange = basePlayer.attackRange + skillLevels.range * skillsLibrary.find(s=>s.id==='range').perLevel;
+            if (player.hp > player.maxHp) player.hp = player.maxHp;
+            document.getElementById('maxHpValue').innerText = Math.floor(player.maxHp);
+            document.getElementById('hpValue').innerText = Math.floor(player.hp);
+        }
+
+        function initSkills() {
+            skillLevels = { damage:1, attackSpeed:1, speed:1, maxHp:1, range:1, bounce:0, pierce:0, split:0, fire:0, freeze:0 };
+            applySkillEffects();
+            player.hp = player.maxHp;
+            document.getElementById('maxHpValue').innerText = Math.floor(player.maxHp);
+            document.getElementById('hpValue').innerText = Math.floor(player.hp);
+        }
+
+        // ---------- 敌人类型定义 (更强) ----------
+        function getEnemyStats(type, isElite, isBoss = false) {
+            if (isBoss) {
+                return {
+                    radius: 35,
+                    hp: 600 + player.level * 60,
+                    speed: 50,
+                    reward: 120,
+                    atk: 35,
+                    color: '#aa22ff',
+                    type: 'boss',
+                    specialSkill: true
+                };
+            }
+            const multiplier = isElite ? 2.5 : 1;
+            switch(type) {
+                case 'melee':
+                    return { radius: 15, hp: 35 * multiplier, speed: 70, reward: 6, atk: 20, color: '#dc2626' };
+                case 'ranged':
+                    return { radius: 14, hp: 30 * multiplier, speed: 60, reward: 8, atk: 18, color: '#f59e0b', shootCooldown: 2.0 };
+                case 'explosive':
+                    return { radius: 16, hp: 45 * multiplier, speed: 50, reward: 12, atk: 0, color: '#ef4444', explosionRadius: 70, explosionDamage: 50 };
+                case 'fast':
+                    return { radius: 12, hp: 20 * multiplier, speed: 160, reward: 6, atk: 15, color: '#8b5cf6' };
+                default: return { radius: 15, hp: 30, speed: 70, reward: 6, atk: 18, color: '#dc2626' };
+            }
+        }
+
+        let enemies = [];
+        let projectiles = [];
+        let expOrbs = [];
+        let gameRunning = true;
+        let startTime = Date.now();
+        let bestKills = localStorage.getItem('survivor_best') ? parseInt(localStorage.getItem('survivor_best')) : 0;
+        document.getElementById('bestKills').innerText = bestKills;
+
+        // ---------- Boss 系统 ----------
+        let bossActive = false;
+        let nextBossTime = 180;
+        let bossKilled = false;
+
+        // ---------- 成就系统 ----------
+        let achievementUnlocked = {
+            firstElite: false, kill100: false, survive5min: false, firstBoss: false, level10: false
+        };
+        function loadAchievements() {
+            const saved = localStorage.getItem('survivor_achievements');
+            if (saved) {
+                try { Object.assign(achievementUnlocked, JSON.parse(saved)); } catch(e) {}
+            }
+        }
+        function saveAchievements() {
+            localStorage.setItem('survivor_achievements', JSON.stringify(achievementUnlocked));
+        }
+        function unlockAchievement(id, name) {
+            if (!achievementUnlocked[id]) {
+                achievementUnlocked[id] = true;
+                saveAchievements();
+                console.log(`🏆 成就解锁: ${name}`);
+            }
+        }
+        function checkAchievements() {
+            if (!achievementUnlocked.kill100 && player.kills >= 100) unlockAchievement('kill100', '累计击杀100');
+            if (!achievementUnlocked.survive5min && (Date.now() - startTime) / 1000 >= 300) unlockAchievement('survive5min', '存活5分钟');
+            if (!achievementUnlocked.level10 && player.level >= 10) unlockAchievement('level10', '等级达到10级');
+            if (!achievementUnlocked.firstBoss && bossKilled) unlockAchievement('firstBoss', '首次击败Boss');
+        }
+
+        // 移动控制
+        let dragging = false;
+        let targetX = player.x, targetY = player.y;
+        let controlMode = localStorage.getItem('survivor_controlMode') || 'drag';
+        let joystickActive = false;
+        let joystickDelta = { x: 0, y: 0 };
+        let joystickRadius = localStorage.getItem('joystickRadius') ? parseInt(localStorage.getItem('joystickRadius')) : 60;
+        let joystickSensitivity = localStorage.getItem('joystickSensitivity') ? parseFloat(localStorage.getItem('joystickSensitivity')) : 0.8;
+        let vibrationEnabled = localStorage.getItem('vibrationEnabled') !== 'false';
+
+        const joystickToggle = document.getElementById('joystickToggleBtn');
+        const joystickContainer = document.getElementById('joystickContainer');
+        const joystickBase = document.getElementById('joystickBase');
+        const joystickThumb = document.getElementById('joystickThumb');
+
+        function setControlModeUI() {
+            if (controlMode === 'joystick') {
+                joystickContainer.style.display = 'block';
+                joystickToggle.innerHTML = '🖱️ 拖拽模式';
+            } else {
+                joystickContainer.style.display = 'none';
+                joystickToggle.innerHTML = '🎮 摇杆模式';
+            }
+        }
+        setControlModeUI();
+
+        function updateJoystick(e) {
+            const rect = joystickBase.getBoundingClientRect();
+            const centerX = rect.left + rect.width/2;
+            const centerY = rect.top + rect.height/2;
+            let clientX, clientY;
+            if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+            else { clientX = e.clientX; clientY = e.clientY; }
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const distance = Math.min(joystickRadius, Math.hypot(dx, dy));
+            if (distance > 5) {
+                dx = dx / Math.hypot(dx, dy) * distance;
+                dy = dy / Math.hypot(dx, dy) * distance;
+            }
+            let rawX = dx / joystickRadius;
+            let rawY = dy / joystickRadius;
+            let finalX = Math.min(1, Math.max(-1, rawX * joystickSensitivity));
+            let finalY = Math.min(1, Math.max(-1, rawY * joystickSensitivity));
+            joystickDelta = { x: finalX, y: finalY };
+            joystickThumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        }
+
+        // 生成敌人
+        function spawnEnemy(isElite = false) {
+            if (enemies.length >= 35) return;
+            let type;
+            const r = Math.random();
+            if (r < 0.5) type = 'melee';
+            else if (r < 0.8) type = 'ranged';
+            else if (r < 0.9) type = 'fast';
+            else type = 'explosive';
+            const stats = getEnemyStats(type, isElite);
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            const margin = 50;
+            if (side === 0) { x = Math.random() * width; y = -margin; }
+            else if (side === 1) { x = width + margin; y = Math.random() * height; }
+            else if (side === 2) { x = Math.random() * width; y = height + margin; }
+            else { x = -margin; y = Math.random() * height; }
+
+            const enemy = {
+                x, y, radius: stats.radius,
+                hp: stats.hp, maxHp: stats.hp,
+                speed: stats.speed,
+                reward: stats.reward,
+                atk: stats.atk,
+                isElite: isElite,
+                isBoss: false,
+                type: type,
+                color: stats.color,
+                slowDuration: 0, slowFactor: 1,
+                burning: 0,
+                lastShootTime: 0,
+                exploding: false
+            };
+            enemies.push(enemy);
+            if (isElite && !achievementUnlocked.firstElite) {
+                unlockAchievement('firstElite', '首次击杀精英怪');
+            }
+        }
+
+        function spawnBoss() {
+            if (bossActive) return;
+            const stats = getEnemyStats(null, false, true);
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            const margin = 80;
+            if (side === 0) { x = Math.random() * width; y = -margin; }
+            else if (side === 1) { x = width + margin; y = Math.random() * height; }
+            else if (side === 2) { x = Math.random() * width; y = height + margin; }
+            else { x = -margin; y = Math.random() * height; }
+            const boss = {
+                x, y, radius: stats.radius,
+                hp: stats.hp, maxHp: stats.hp,
+                speed: stats.speed,
+                reward: stats.reward,
+                atk: stats.atk,
+                isElite: false,
+                isBoss: true,
+                type: 'boss',
+                color: stats.color,
+                slowDuration: 0, slowFactor: 1,
+                burning: 0,
+                lastShootTime: 0,
+                specialSkill: true,
+                skillCooldown: 0
+            };
+            enemies.push(boss);
+            bossActive = true;
+            bossKilled = false;
+        }
+
+        function addExpOrb(x, y, amount = 10, isElite = false, isBoss = false) {
+            expOrbs.push({ x, y, radius: isBoss ? 12 : (isElite ? 10 : 6), amount, isElite, isBoss });
+        }
+
+        function addHealthPack(x, y) {
+            healthPacks.push({ x, y, radius: 10, healAmount: 30 });
+        }
+
+        function maybeDropHealthPack(x, y, isBoss = false) {
+            if (isBoss) {
+                for (let i = 0; i < 2; i++) addHealthPack(x, y);
+                return;
+            }
+            if (Math.random() < 0.08) addHealthPack(x, y);
+        }
+
+        function addHitEffect(position, isHead = false) {
+            flashes.push({
+                x: position.x, y: position.y,
+                startTime: performance.now(),
+                duration: 200,
+                color: isHead ? '#ff6666' : '#ffaa44'
+            });
+            if (particles.length > MAX_PARTICLES) return;
+            const fragmentCount = Math.floor(Math.random() * 5) + 6;
+            for (let i = 0; i < fragmentCount; i++) {
+                const size = 0.03 + Math.random() * 0.03;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.12 + Math.random() * 0.12;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed - 0.2;
+                particles.push({
+                    x: position.x, y: position.y,
+                    vx: vx, vy: vy,
+                    life: 0.8,
+                    size: size,
+                    color: isHead ? '#dd8866' : '#aa5533'
+                });
+            }
+        }
+
+        function applyHitEffects(enemy, bulletDamage, isFire, isFreeze) {
+            if (isFire) {
+                enemy.burning = (enemy.burning || 0) + 5 * skillLevels.fire;
+                if (enemy.burning > 30) enemy.burning = 30;
+            }
+            if (isFreeze) {
+                enemy.slowDuration = 1.5;
+                enemy.slowFactor = 1 - (0.15 + 0.05 * skillLevels.freeze);
+            }
+        }
+
+        // 攻击系统
+        const MAX_BULLETS = 40;
+        function performAttack(now) {
+            const attackCooldown = 1 / player.attackSpeed;
+            if (now - lastAttackTime < attackCooldown * 1000) return;
+            lastAttackTime = now;
+
+            let closest = null;
+            let minDist = Infinity;
+            for (let e of enemies) {
+                const dist = Math.hypot(e.x - player.x, e.y - player.y);
+                if (dist < player.attackRange && dist < minDist) {
+                    minDist = dist;
+                    closest = e;
+                }
+            }
+            if (closest && projectiles.length < MAX_BULLETS) {
+                const angle = Math.atan2(closest.y - player.y, closest.x - player.x);
+                const bulletSpeed = 500;
+                projectiles.push({
+                    x: player.x, y: player.y, radius: 4, vx: Math.cos(angle) * bulletSpeed, vy: Math.sin(angle) * bulletSpeed,
+                    damage: player.damage, life: 2.0, pierceLeft: skillLevels.pierce,
+                    bounceLeft: skillLevels.bounce, splitLeft: skillLevels.split,
+                    hasFire: skillLevels.fire > 0, hasFreeze: skillLevels.freeze > 0,
+                    source: 'player'
+                });
+            }
+        }
+
+        // 升级（无特效，增加升级所需经验）
+        function levelUp() {
+            player.level++;
+            player.exp = 0;
+            player.expToNext = Math.floor(120 + (player.level-1) * 50);
+
+            let upgradable = skillsLibrary.filter(s => skillLevels[s.id] < s.maxLevel);
+            let options = [...upgradable];
+            while (options.length < 3 && upgradable.length > 0) options.push(...upgradable);
+            if (options.length > 3) {
+                for (let i = options.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [options[i], options[j]] = [options[j], options[i]];
+                }
+                options = options.slice(0, 3);
+            }
+            const panel = document.getElementById('skillPanel');
+            const optionsDiv = document.getElementById('skillOptions');
+            optionsDiv.innerHTML = '';
+            options.forEach(skill => {
+                const nextLevel = skillLevels[skill.id] + 1;
+                const desc = skill.desc(nextLevel);
+                const btn = document.createElement('button');
+                btn.className = 'skill-btn';
+                btn.innerText = `${skill.name} ${skillLevels[skill.id]} → ${nextLevel} ${desc}`;
+                btn.onclick = () => {
+                    skillLevels[skill.id]++;
+                    applySkillEffects();
+                    panel.style.display = 'none';
+                    gameRunning = true;
+                };
+                optionsDiv.appendChild(btn);
+            });
+            panel.style.display = 'flex';
+            gameRunning = false;
+        }
+
+        function updateUI() {
+            document.getElementById('scoreValue').innerText = player.kills;
+            document.getElementById('levelValue').innerText = player.level;
+            const elapsed = (Date.now() - startTime) / 1000;
+            document.getElementById('timeValue').innerText = Math.floor(elapsed);
+            document.getElementById('xpBar').style.width = (player.exp / player.expToNext * 100) + '%';
+            document.getElementById('hpValue').innerText = Math.floor(player.hp);
+            document.getElementById('maxHpValue').innerText = Math.floor(player.maxHp);
+        }
+
+        function vibrate(duration) {
+            if (vibrationEnabled && navigator.vibrate) navigator.vibrate(duration);
+        }
+
+        let lastSpawnTime = 0;
+        let spawnInterval = 1.2;
+
+        // 主更新循环
+        function update(deltaSec) {
+            if (!gameRunning) return;
+
+            // 生命恢复
+            const nowTime = Date.now() / 1000;
+            if (nowTime - lastRegenTime >= REGEN_INTERVAL) {
+                if (player.hp < player.maxHp) {
+                    player.hp = Math.min(player.maxHp, player.hp + REGEN_AMOUNT);
+                    document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                }
+                lastRegenTime = nowTime;
+            }
+
+            // 移动
+            if (controlMode === 'drag') {
+                if (dragging) {
+                    let dx = targetX - player.x;
+                    let dy = targetY - player.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 1) {
+                        const move = Math.min(player.speed * deltaSec, dist);
+                        const angle = Math.atan2(dy, dx);
+                        player.x += Math.cos(angle) * move;
+                        player.y += Math.sin(angle) * move;
+                    } else {
+                        player.x = targetX;
+                        player.y = targetY;
+                    }
+                }
+            } else if (controlMode === 'joystick' && joystickActive) {
+                player.x += joystickDelta.x * player.speed * deltaSec;
+                player.y += joystickDelta.y * player.speed * deltaSec;
+            }
+            player.x = Math.min(Math.max(player.x, player.radius), width - player.radius);
+            player.y = Math.min(Math.max(player.y, player.radius), height - player.radius);
+
+            // Boss生成计时
+            const elapsedTime = (Date.now() - startTime) / 1000;
+            if (!bossActive && elapsedTime >= nextBossTime) {
+                spawnBoss();
+                nextBossTime += 180;
+            }
+
+            // 敌人更新
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                let speed = e.speed;
+                if (e.slowDuration > 0) {
+                    speed *= e.slowFactor;
+                    e.slowDuration -= deltaSec;
+                }
+                const dx = player.x - e.x, dy = player.y - e.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0.01) {
+                    const move = speed * deltaSec;
+                    const angle = Math.atan2(dy, dx);
+                    e.x += Math.cos(angle) * move;
+                    e.y += Math.sin(angle) * move;
+                }
+
+                // Boss 特殊技能
+                if (e.isBoss && e.specialSkill) {
+                    if (!e.lastSkillTime) e.lastSkillTime = 0;
+                    if (Date.now() / 1000 - e.lastSkillTime > 3 && dist < 150) {
+                        e.lastSkillTime = Date.now() / 1000;
+                        for (let j = 0; j < 6; j++) {
+                            const angle = Math.random() * Math.PI * 2;
+                            const offsetX = Math.cos(angle) * 60;
+                            const offsetY = Math.sin(angle) * 60;
+                            explosions.push({
+                                x: player.x + offsetX, y: player.y + offsetY,
+                                radius: 30, duration: 0.3, maxDuration: 0.3
+                            });
+                            if (Math.hypot(player.x - (player.x+offsetX), player.y - (player.y+offsetY)) < 40) {
+                                player.hp -= 20;
+                                vibrate(80);
+                                document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                                if (player.hp <= 0) { gameRunning = false; endGame(); }
+                            }
+                        }
+                    }
+                }
+
+                // 自爆逻辑
+                if (e.type === 'explosive' && !e.exploding) {
+                    const explosionRadius = 70;
+                    if (dist < explosionRadius) {
+                        const dmg = e.isElite ? 60 : 40;
+                        player.hp -= dmg;
+                        vibrate(100);
+                        document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                        if (player.hp <= 0) { gameRunning = false; endGame(); }
+                        explosions.push({ x: e.x, y: e.y, radius: explosionRadius, duration: 0.3, maxDuration: 0.3 });
+                        enemies.splice(i,1);
+                        i--;
+                        continue;
+                    }
+                }
+
+                // 近战伤害
+                if (e.type === 'melee' && Math.hypot(player.x - e.x, player.y - e.y) < player.radius + e.radius) {
+                    let dmg = e.atk;
+                    player.hp -= dmg;
+                    vibrate(60);
+                    document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                    enemies.splice(i,1);
+                    i--;
+                    if (player.hp <= 0) { gameRunning = false; endGame(); }
+                    continue;
+                }
+
+                // 远程射击
+                if (e.type === 'ranged') {
+                    const now = Date.now() / 1000;
+                    const cd = e.isElite ? 1.2 : 2.0;
+                    if (!e.lastShootTime) e.lastShootTime = 0;
+                    if (now - e.lastShootTime > cd && Math.hypot(player.x - e.x, player.y - e.y) < 300) {
+                        e.lastShootTime = now;
+                        const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                        const bulletSpeed = 300;
+                        enemyProjectiles.push({
+                            x: e.x, y: e.y, radius: 5, vx: Math.cos(angle) * bulletSpeed, vy: Math.sin(angle) * bulletSpeed,
+                            damage: e.isElite ? 15 : 10, life: 3.0
+                        });
+                    }
+                }
+
+                // 火焰持续伤害
+                if (e.burning > 0) {
+                    e.hp -= e.burning * deltaSec;
+                    if (e.hp <= 0) {
+                        player.kills++;
+                        addExpOrb(e.x, e.y, e.reward, e.isElite, e.isBoss);
+                        maybeDropHealthPack(e.x, e.y, e.isBoss);
+                        enemies.splice(i,1);
+                        i--;
+                        if (e.isBoss) { bossActive = false; bossKilled = true; unlockAchievement('firstBoss', '首次击败Boss'); }
+                    }
+                }
+            }
+
+            // 玩家子弹更新
+            for (let i = 0; i < projectiles.length; i++) {
+                const p = projectiles[i];
+                p.x += p.vx * deltaSec;
+                p.y += p.vy * deltaSec;
+                p.life -= deltaSec;
+                if (p.life <= 0 || p.x < -200 || p.x > width+200 || p.y < -200 || p.y > height+200) {
+                    projectiles.splice(i,1);
+                    i--;
+                    continue;
+                }
+                let hit = false;
+                for (let j = 0; j < enemies.length; j++) {
+                    const enemy = enemies[j];
+                    const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+                    if (dist < p.radius + enemy.radius) {
+                        enemy.hp -= p.damage;
+                        if (p.hasFire) applyHitEffects(enemy, p.damage, true, false);
+                        if (p.hasFreeze) applyHitEffects(enemy, p.damage, false, true);
+                        if (enemy.hp <= 0) {
+                            player.kills++;
+                            addExpOrb(enemy.x, enemy.y, enemy.reward, enemy.isElite, enemy.isBoss);
+                            maybeDropHealthPack(enemy.x, enemy.y, enemy.isBoss);
+                            enemies.splice(j,1);
+                            if (enemy.isBoss) { bossActive = false; bossKilled = true; unlockAchievement('firstBoss', '首次击败Boss'); }
+                            // 分裂效果
+                            if (p.splitLeft > 0 && p.splitLeft !== undefined) {
+                                for (let k = 0; k < p.splitLeft + 1; k++) {
+                                    const angleOffset = (Math.random() - 0.5) * Math.PI / 2;
+                                    const newAngle = Math.atan2(p.vy, p.vx) + angleOffset;
+                                    const speed = Math.hypot(p.vx, p.vy);
+                                    projectiles.push({
+                                        x: p.x, y: p.y, radius: p.radius-2,
+                                        vx: Math.cos(newAngle) * speed, vy: Math.sin(newAngle) * speed,
+                                        damage: p.damage * 0.8, life: p.life,
+                                        pierceLeft: 0, bounceLeft: 0, splitLeft: 0,
+                                        hasFire: p.hasFire, hasFreeze: p.hasFreeze
+                                    });
+                                }
+                            }
+                        } else {
+                            if (p.pierceLeft > 0) {
+                                p.pierceLeft--;
+                                hit = false;
+                            } else if (p.bounceLeft > 0) {
+                                p.bounceLeft--;
+                                let nearest = null;
+                                let minD = Infinity;
+                                for (let e of enemies) {
+                                    if (e === enemy) continue;
+                                    const d = Math.hypot(e.x - p.x, e.y - p.y);
+                                    if (d < minD && d < player.attackRange) {
+                                        minD = d;
+                                        nearest = e;
+                                    }
+                                }
+                                if (nearest) {
+                                    const angle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+                                    const speed = Math.hypot(p.vx, p.vy);
+                                    p.vx = Math.cos(angle) * speed;
+                                    p.vy = Math.sin(angle) * speed;
+                                    hit = false;
+                                } else hit = true;
+                            } else hit = true;
+                        }
+                        if (hit) break;
+                    }
+                }
+                if (hit) {
+                    projectiles.splice(i,1);
+                    i--;
+                }
+            }
+
+            // 敌人子弹
+            for (let i = 0; i < enemyProjectiles.length; i++) {
+                const eb = enemyProjectiles[i];
+                eb.x += eb.vx * deltaSec;
+                eb.y += eb.vy * deltaSec;
+                eb.life -= deltaSec;
+                if (eb.life <= 0 || eb.x < -200 || eb.x > width+200 || eb.y < -200 || eb.y > height+200) {
+                    enemyProjectiles.splice(i,1);
+                    i--;
+                    continue;
+                }
+                if (Math.hypot(eb.x - player.x, eb.y - player.y) < player.radius + eb.radius) {
+                    player.hp -= eb.damage;
+                    vibrate(50);
+                    document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                    enemyProjectiles.splice(i,1);
+                    i--;
+                    if (player.hp <= 0) { gameRunning = false; endGame(); }
+                }
+            }
+
+            // 经验球拾取
+            for (let i = 0; i < expOrbs.length; i++) {
+                const orb = expOrbs[i];
+                if (Math.hypot(player.x - orb.x, player.y - orb.y) < player.radius + orb.radius) {
+                    player.exp += orb.amount;
+                    expOrbs.splice(i,1);
+                    i--;
+                    if (player.exp >= player.expToNext) levelUp();
+                }
+            }
+
+            // 血包拾取
+            for (let i = 0; i < healthPacks.length; i++) {
+                const pack = healthPacks[i];
+                if (Math.hypot(player.x - pack.x, player.y - pack.y) < player.radius + pack.radius) {
+                    player.hp = Math.min(player.maxHp, player.hp + pack.healAmount);
+                    document.getElementById('hpValue').innerText = Math.floor(player.hp);
+                    healthPacks.splice(i,1);
+                    i--;
+                }
+            }
+
+            // 特效更新
+            for (let i = 0; i < explosions.length; i++) {
+                explosions[i].duration -= deltaSec;
+                if (explosions[i].duration <= 0) explosions.splice(i,1);
+            }
+            const nowMs = performance.now();
+            for (let i = 0; i < flashes.length; i++) {
+                if (nowMs - flashes[i].startTime >= flashes[i].duration) {
+                    flashes.splice(i,1);
+                    i--;
+                }
+            }
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx * deltaSec;
+                p.y += p.vy * deltaSec;
+                p.life -= deltaSec;
+                if (p.life <= 0) {
+                    particles.splice(i,1);
+                    i--;
+                }
+            }
+
+            // 生成普通敌人（速度加快）
+            if (Date.now() - lastSpawnTime > spawnInterval * 1000) {
+                if (Math.random() < 0.15) spawnEnemy(true);
+                else spawnEnemy(false);
+                lastSpawnTime = Date.now();
+                spawnInterval = Math.max(0.6, 1.2 - player.kills / 250);
+            }
+
+            checkAchievements();
+            updateUI();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            if (player.kills > bestKills) {
+                bestKills = player.kills;
+                localStorage.setItem('survivor_best', bestKills);
+            }
+            document.getElementById('finalKills').innerText = player.kills;
+            document.getElementById('bestKills').innerText = bestKills;
+            document.getElementById('gameOverPanel').style.display = 'flex';
+        }
+
+        function restart() {
+            basePlayer = {
+                radius: 15, hp: 80, maxHp: 80, speed: 230, damage: 8,
+                attackSpeed: 1.5, attackRange: 100, level: 1, exp: 0, expToNext: 100, kills: 0
+            };
+            player = { ...basePlayer };
+            initSkills();
+            enemies = [];
+            projectiles = [];
+            expOrbs = [];
+            healthPacks = [];
+            enemyProjectiles = [];
+            explosions = [];
+            flashes = [];
+            particles = [];
+            gameRunning = true;
+            lastAttackTime = 0;
+            startTime = Date.now();
+            lastSpawnTime = 0;
+            spawnInterval = 1.2;
+            lastRegenTime = Date.now() / 1000;
+            bossActive = false;
+            nextBossTime = 180;
+            bossKilled = false;
+            player.x = width/2; player.y = height/2;
+            targetX = player.x; targetY = player.y;
+            document.getElementById('skillPanel').style.display = 'none';
+            document.getElementById('gameOverPanel').style.display = 'none';
+            updateUI();
+            for (let i = 0; i < 3; i++) spawnEnemy(false);
+        }
+
+        function showAchievements() {
+            const panel = document.getElementById('achievementPanel');
+            const listDiv = document.getElementById('achievementList');
+            listDiv.innerHTML = '';
+            const achievementsDef = [
+                { id: 'firstElite', name: '首次击杀精英怪' },
+                { id: 'kill100', name: '累计击杀100' },
+                { id: 'survive5min', name: '存活5分钟' },
+                { id: 'firstBoss', name: '首次击败Boss' },
+                { id: 'level10', name: '等级达到10级' }
+            ];
+            achievementsDef.forEach(ach => {
+                const unlocked = achievementUnlocked[ach.id] || false;
+                const item = document.createElement('div');
+                item.className = 'achievement-item' + (unlocked ? ' unlocked' : '');
+                item.innerHTML = `<span class="achievement-name">${ach.name}</span><span class="achievement-status">${unlocked ? '✓' : '🔒'}</span>`;
+                listDiv.appendChild(item);
+            });
+            panel.style.display = 'flex';
+        }
+
+        // ---------- 绘制 ----------
+        function drawBackground() {
+            const centerX = width/2 + Math.sin(glowOffset) * 30;
+            const centerY = height/2 + Math.cos(glowOffset * 0.7) * 30;
+            const gradient = ctx.createRadialGradient(centerX, centerY, 50, centerX, centerY, width*0.6);
+            gradient.addColorStop(0, 'rgba(80, 60, 140, 0.2)');
+            gradient.addColorStop(0.5, 'rgba(30, 40, 70, 0.1)');
+            gradient.addColorStop(1, '#0a0c15');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = 'white';
+            for (let star of stars) {
+                ctx.globalAlpha = star.alpha * (0.6 + 0.4 * Math.sin(starTwinkle + star.y * 0.02));
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI*2);
+                ctx.fill();
+                star.x -= star.speed * 0.2;
+                if (star.x < 0) star.x = width;
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        function draw() {
+            drawBackground();
+
+            // 经验球
+            for (let orb of expOrbs) {
+                ctx.beginPath();
+                ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI*2);
+                ctx.fillStyle = orb.isBoss ? '#ff66cc' : (orb.isElite ? '#aa66ff' : '#facc15');
+                ctx.fill();
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = orb.isBoss ? '#ff66cc' : (orb.isElite ? '#aa66ff' : '#facc15');
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+            // 血包
+            for (let pack of healthPacks) {
+                ctx.beginPath();
+                ctx.arc(pack.x, pack.y, pack.radius, 0, Math.PI*2);
+                ctx.fillStyle = '#4ade80';
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 14px monospace';
+                ctx.fillText('+', pack.x-4, pack.y+5);
+            }
+            // 爆炸特效
+            for (let exp of explosions) {
+                ctx.beginPath();
+                ctx.arc(exp.x, exp.y, exp.radius * (1 - exp.duration / exp.maxDuration), 0, Math.PI*2);
+                ctx.fillStyle = `rgba(255, 100, 0, ${0.5 * (1 - exp.duration / exp.maxDuration)})`;
+                ctx.fill();
+            }
+            // 闪光
+            const nowMs = performance.now();
+            for (let f of flashes) {
+                const t = (nowMs - f.startTime) / f.duration;
+                const scale = 1 + t * 1.5;
+                const radius = 0.12 * scale * 30;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, radius, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(255, 100, 50, ${1 - t})`;
+                ctx.fill();
+            }
+            // 碎片
+            for (let p of particles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * 20, 0, Math.PI*2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+            }
+            // 敌人（带血条数字）
+            for (let e of enemies) {
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2);
+                ctx.fillStyle = e.color;
+                ctx.fill();
+                if (e.isBoss) {
+                    ctx.fillStyle = '#ffaa66';
+                    ctx.font = 'bold 20px monospace';
+                    ctx.fillText('BOSS', e.x-25, e.y-20);
+                }
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 14px monospace';
+                if (e.type === 'ranged') ctx.fillText('🔫', e.x-8, e.y-5);
+                else if (e.type === 'explosive') ctx.fillText('💣', e.x-8, e.y-5);
+                else if (e.type === 'fast') ctx.fillText('⚡', e.x-8, e.y-5);
+                else if (!e.isBoss) ctx.fillText('🗡️', e.x-8, e.y-5);
+                // 血量数字
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px monospace';
+                ctx.shadowBlur = 0;
+                ctx.fillText(`${Math.floor(e.hp)}/${Math.floor(e.maxHp)}`, e.x - e.radius, e.y - e.radius - 10);
+                // 血条图形
+                const hpPercent = e.hp / e.maxHp;
+                ctx.fillStyle = '#f97316';
+                ctx.fillRect(e.x-e.radius, e.y-e.radius-8, e.radius*2*hpPercent, 4);
+                ctx.fillStyle = '#555';
+                ctx.fillRect(e.x-e.radius + e.radius*2*hpPercent, e.y-e.radius-8, e.radius*2*(1-hpPercent), 4);
+            }
+            // 玩家子弹
+            for (let p of projectiles) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius-2, 0, Math.PI*2);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+            }
+            // 敌人子弹
+            for (let eb of enemyProjectiles) {
+                ctx.beginPath();
+                ctx.arc(eb.x, eb.y, eb.radius-2, 0, Math.PI*2);
+                ctx.fillStyle = '#f97316';
+                ctx.fill();
+            }
+            // 玩家
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2);
+            ctx.fillStyle = '#3b82f6';
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 18px monospace';
+            ctx.fillText('❤️', player.x-8, player.y-15);
+            const hpPercent = player.hp / player.maxHp;
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(player.x-player.radius, player.y+player.radius+5, player.radius*2*hpPercent, 5);
+            ctx.fillStyle = '#555';
+            ctx.fillRect(player.x-player.radius + player.radius*2*hpPercent, player.y+player.radius+5, player.radius*2*(1-hpPercent), 5);
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.attackRange, 0, Math.PI*2);
+            ctx.strokeStyle = '#facc15';
+            ctx.setLineDash([5,5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // ---------- 事件处理 ----------
+        function handleDragStart(e) {
+            e.preventDefault();
+            if (controlMode === 'drag') {
+                dragging = true;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                let clientX, clientY;
+                if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+                else { clientX = e.clientX; clientY = e.clientY; }
+                targetX = (clientX - rect.left) * scaleX;
+                targetY = (clientY - rect.top) * scaleY;
+            }
+        }
+        function handleDragMove(e) {
+            if (!dragging || controlMode !== 'drag') return;
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clientX, clientY;
+            if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+            else { clientX = e.clientX; clientY = e.clientY; }
+            targetX = (clientX - rect.left) * scaleX;
+            targetY = (clientY - rect.top) * scaleY;
+        }
+        function handleDragEnd(e) {
+            dragging = false;
+        }
+
+        function handleJoystickStart(e) {
+            if (controlMode !== 'joystick') return;
+            e.preventDefault();
+            joystickActive = true;
+            updateJoystick(e);
+        }
+        function handleJoystickMove(e) {
+            if (!joystickActive || controlMode !== 'joystick') return;
+            e.preventDefault();
+            updateJoystick(e);
+        }
+        function handleJoystickEnd(e) {
+            joystickActive = false;
+            joystickDelta = { x: 0, y: 0 };
+            joystickThumb.style.transform = 'translate(-50%, -50%)';
+        }
+
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+        if (joystickBase) joystickBase.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+
+        canvas.addEventListener('mousedown', handleDragStart);
+        window.addEventListener('mousemove', handleDragMove);
+        window.addEventListener('mouseup', handleDragEnd);
+        canvas.addEventListener('touchstart', handleDragStart);
+        canvas.addEventListener('touchmove', handleDragMove);
+        canvas.addEventListener('touchend', handleDragEnd);
+
+        joystickBase.addEventListener('mousedown', handleJoystickStart);
+        window.addEventListener('mousemove', handleJoystickMove);
+        window.addEventListener('mouseup', handleJoystickEnd);
+        joystickBase.addEventListener('touchstart', handleJoystickStart);
+        window.addEventListener('touchmove', handleJoystickMove);
+        window.addEventListener('touchend', handleJoystickEnd);
+
+        joystickToggle.addEventListener('click', () => {
+            if (controlMode === 'drag') {
+                controlMode = 'joystick';
+                joystickContainer.style.display = 'block';
+                joystickToggle.innerHTML = '🖱️ 拖拽模式';
+            } else {
+                controlMode = 'drag';
+                joystickContainer.style.display = 'none';
+                joystickToggle.innerHTML = '🎮 摇杆模式';
+            }
+            localStorage.setItem('survivor_controlMode', controlMode);
+        });
+
+        const settingsToggle = document.getElementById('settingsToggleBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const closeSettings = document.getElementById('closeSettingsBtn');
+        const joystickRadiusSlider = document.getElementById('joystickRadiusSlider');
+        const joystickSensitivitySlider = document.getElementById('joystickSensitivitySlider');
+        const vibrationCheckbox = document.getElementById('vibrationToggle');
+
+        joystickRadiusSlider.value = joystickRadius;
+        document.getElementById('joystickRadiusValue').innerText = joystickRadius;
+        joystickSensitivitySlider.value = joystickSensitivity;
+        document.getElementById('joystickSensitivityValue').innerText = joystickSensitivity;
+        vibrationCheckbox.checked = vibrationEnabled;
+
+        settingsToggle.addEventListener('click', () => { settingsPanel.style.display = 'flex'; });
+        closeSettings.addEventListener('click', () => {
+            settingsPanel.style.display = 'none';
+            joystickRadius = parseInt(joystickRadiusSlider.value);
+            joystickSensitivity = parseFloat(joystickSensitivitySlider.value);
+            vibrationEnabled = vibrationCheckbox.checked;
+            localStorage.setItem('joystickRadius', joystickRadius);
+            localStorage.setItem('joystickSensitivity', joystickSensitivity);
+            localStorage.setItem('vibrationEnabled', vibrationEnabled);
+            document.getElementById('joystickRadiusValue').innerText = joystickRadius;
+            document.getElementById('joystickSensitivityValue').innerText = joystickSensitivity;
+        });
+        joystickRadiusSlider.addEventListener('input', () => {
+            document.getElementById('joystickRadiusValue').innerText = joystickRadiusSlider.value;
+        });
+        joystickSensitivitySlider.addEventListener('input', () => {
+            document.getElementById('joystickSensitivityValue').innerText = joystickSensitivitySlider.value;
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', () => restart());
+        document.getElementById('achievementToggle').addEventListener('click', showAchievements);
+        document.getElementById('closeAchievement').addEventListener('click', () => {
+            document.getElementById('achievementPanel').style.display = 'none';
+        });
+
+        let lastFrameTime = 0;
+        function gameLoop(now) {
+            requestAnimationFrame(gameLoop);
+            if (!lastFrameTime) { lastFrameTime = now; return; }
+            const delta = Math.min(0.033, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+            if (gameRunning) {
+                update(delta);
+                performAttack(now);
+            }
+            glowOffset += 0.01;
+            starTwinkle += 0.02;
+            draw();
+        }
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            player.x = Math.min(Math.max(player.x, player.radius), width - player.radius);
+            player.y = Math.min(Math.max(player.y, player.radius), height - player.radius);
+            targetX = player.x; targetY = player.y;
+            for (let i = 0; i < stars.length; i++) {
+                stars[i].x = Math.random() * width;
+                stars[i].y = Math.random() * height;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        restart();
+        loadAchievements();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
